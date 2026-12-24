@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const U = {};
-  const V = "2";
+  const V = "3";
 
   U.json = function (name) {
     return fetch("data/" + name + ".json?v=" + V).then(function (r) {

@@ -137,7 +137,9 @@
       if (!p) { pen = false; continue; }
       if (pen) ctx.lineTo(p[0], p[1]); else { ctx.moveTo(p[0], p[1]); pen = true; }
     }
-    ctx.strokeStyle = style.color; ctx.lineWidth = style.width || 1.4; ctx.globalAlpha = style.alpha == null ? 1 : style.alpha;
+    ctx.globalAlpha = style.alpha == null ? 1 : style.alpha;
+    if (style.casing) { ctx.strokeStyle = style.casing; ctx.lineWidth = (style.width || 1.4) + 1.6; ctx.stroke(); }      // a dark edge under a pale line
+    ctx.strokeStyle = style.color; ctx.lineWidth = style.width || 1.4;
     ctx.setLineDash(style.dash || []); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   };
 
@@ -149,11 +151,12 @@
   /* Radius in km of something that should be at least px pixels on screen. */
   Scene.prototype.atLeast = function (km, px, p) { return Math.max(km, px / p[2]); };
 
-  /* A vertiport pad. code: 0 available, 1 to 3 the cause, 4 not observed. */
+  /* A vertiport pad. code: 0 available, 1 to 3 the cause, 4 not observed. opt.scale widens it, opt.alpha fades it. */
   Scene.prototype.pad = function (st, code, opt) {
     const S = this, ctx = S.ctx;
     S.push(st.x, st.y, 0, function (p) {
-      const r = S.atLeast(2.6, opt.focus ? 11 : 8, p), h = r * .5;
+      const r = S.atLeast(2.6, opt.focus ? 11 : 8, p) * (opt.scale || 1), h = Math.min(r * .5, S.atLeast(1.3, 5.5, p));
+      ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
       ctx.beginPath(); S.disc(st.x + r * .25, st.y - r * .3, 0, r * 1.05);            // shadow on the map
       ctx.fillStyle = "rgba(15,42,54,.14)"; ctx.fill();
       ctx.beginPath();                                                              // the side of the pad
@@ -177,6 +180,7 @@
         ctx.beginPath(); S.disc(st.x, st.y, h, r * (1.3 + 1.6 * opt.ring));
         ctx.strokeStyle = U.rgba(opt.ringColor || C.storm, 1 - opt.ring); ctx.lineWidth = 2.2; ctx.stroke();
       }
+      ctx.globalAlpha = 1;
     });
   };
 

@@ -78,6 +78,17 @@
     return out;
   };
 
+  /* The same day as an hourly record would show it: the state at one minute of each hour, held for the whole hour. */
+  M.sampled = function (day, minuteOfHour) {
+    const row = {};
+    for (const id in day.row) {
+      const src = day.row[id], out = new Uint8Array(day.len);
+      for (let t = 0; t < day.len; t++) out[t] = src[Math.min(day.len - 1, Math.floor(t / 60) * 60 + minuteOfHour)];
+      row[id] = out;
+    }
+    return { key: day.key, date: day.date, title: day.title, figure3: day.figure3, row: row, len: day.len, n: day.n, sample: minuteOfHour };
+  };
+
   /* Measures of one station on one day at both resolutions. */
   M.resolution = function (day, id, minuteOfHour) {
     let obs = 0, un = 0, hoursAny = 0, hoursObs = 0;
