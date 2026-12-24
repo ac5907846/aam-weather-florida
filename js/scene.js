@@ -7,7 +7,7 @@
   const U = root.U, C = U.C;
   const TILT = 38 * Math.PI / 180;        // the angle above the horizon from which each object is seen
   const SE = Math.sin(TILT), CE = Math.cos(TILT);
-  const FONT = "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Segoe UI', system-ui, sans-serif";
+  const FONT = "'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif";
 
   function Scene(canvas, florida) {
     const S = this;
@@ -103,7 +103,7 @@
     });
     ctx.beginPath();
     S.outline.forEach(function (o) { S.ringPath(o.pts); });
-    ctx.strokeStyle = "#7fa573"; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.strokeStyle = C.coast; ctx.lineWidth = 1.2; ctx.stroke();
     S.queue.length = 0; S.labels.length = 0;
   };
 
@@ -128,7 +128,7 @@
     const S = this, ctx = S.ctx, n = 28;
     if (style.track !== false) {
       ctx.beginPath(); S.line(a.x, a.y, .2, b.x, b.y, .2);
-      ctx.strokeStyle = "rgba(15,42,54,.13)"; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke();
+      ctx.strokeStyle = "rgba(43,50,58,.13)"; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke();
     }
     ctx.beginPath();
     let pen = false;
@@ -158,10 +158,10 @@
       const r = S.atLeast(2.6, opt.focus ? 11 : 8, p) * (opt.scale || 1), h = Math.min(r * .5, S.atLeast(1.3, 5.5, p));
       ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
       ctx.beginPath(); S.disc(st.x + r * .25, st.y - r * .3, 0, r * 1.05);            // shadow on the map
-      ctx.fillStyle = "rgba(15,42,54,.14)"; ctx.fill();
+      ctx.fillStyle = "rgba(43,50,58,.14)"; ctx.fill();
       ctx.beginPath();                                                              // the side of the pad
       for (let k = 0; k <= 4; k++) S.disc(st.x, st.y, h * k / 4, r);
-      ctx.fillStyle = "#3d5661"; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = C.padSide; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.stroke();
       ctx.beginPath(); S.disc(st.x, st.y, h, r);
       ctx.fillStyle = code === 0 ? "#ffffff" : code === 4 ? "#e4e7e9" : U.CAUSE[code];
       ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = opt.focus ? 1.8 : 1.1; ctx.stroke();
@@ -296,10 +296,10 @@
       [[.36, -.42], [.36, .42], [-.26, -.42], [-.26, .42]].forEach(function (c, i) {
         ctx.beginPath();
         const cx = x + (hx * c[0] + rx * c[1]) * L, cy = y + (hy * c[0] + ry * c[1]) * L;
-        if (S.disc(cx, cy, z + L * .04, L * .21, 12)) { ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill(); ctx.strokeStyle = U.rgba("#0f2a36", .5); ctx.lineWidth = .7; ctx.stroke(); }
+        if (S.disc(cx, cy, z + L * .04, L * .21, 12)) { ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill(); ctx.strokeStyle = U.rgba(C.ink, .5); ctx.lineWidth = .7; ctx.stroke(); }
         const ang = (opt.time || 0) * 26 + i * 1.3, q0 = S.P(cx + Math.cos(ang) * L * .2, cy + Math.sin(ang) * L * .2, z + L * .04),
               q1 = S.P(cx - Math.cos(ang) * L * .2, cy - Math.sin(ang) * L * .2, z + L * .04);
-        if (q0 && q1) { ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.strokeStyle = U.rgba("#0f2a36", .6); ctx.lineWidth = .8; ctx.stroke(); }
+        if (q0 && q1) { ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.strokeStyle = U.rgba(C.ink, .6); ctx.lineWidth = .8; ctx.stroke(); }
       });
       ctx.strokeStyle = edge; ctx.lineWidth = 1;
       if (poly([[.17, -.62], [.17, .62], [.03, .62], [.0, 0], [.03, -.62]])) { ctx.fillStyle = body; ctx.fill(); ctx.stroke(); }
@@ -328,7 +328,7 @@
       g.addColorStop(0, opt.side); g.addColorStop(.45, fill); g.addColorStop(1, opt.side);
       ctx.fillStyle = g; ctx.fill();
       ctx.beginPath(); ctx.moveTo(bl[0], bl[1]); ctx.lineTo(tl[0], tl[1]); ctx.moveTo(br[0], br[1]); ctx.lineTo(tr[0], tr[1]);
-      ctx.strokeStyle = "rgba(15,42,54,.55)"; ctx.lineWidth = .8; ctx.stroke();
+      ctx.strokeStyle = "rgba(43,50,58,.55)"; ctx.lineWidth = .8; ctx.stroke();
       ctx.beginPath(); S.disc(st.x, st.y, h, r);
       ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = opt.focus ? 1.8 : 1; ctx.stroke();
     });

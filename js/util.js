@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const U = {};
-  const V = "4";
+  const V = "5";
 
   U.json = function (name) {
     return fetch("data/" + name + ".json?v=" + V).then(function (r) {
@@ -56,8 +56,8 @@
 
   /* Colors of the paper figures. */
   U.C = {
-    storm: "#a50f15", wind: "#2c7fb8", low: "#d4a020", none: "#8a8a8a", ink: "#0f2a36", ink2: "#4d626c",
-    sea: "#ffffff", seaLine: "#e3ecf0", land: "#dcebd6", land1a: "#c6dfbb", landEdge: "#b4cfaa",
+    storm: "#a50f15", wind: "#2c7fb8", low: "#d4a020", none: "#8a8a8a", ink: "#2b323a", ink2: "#5f6772",
+    sea: "#ffffff", seaLine: "#f0f2f4", land: "#eef0f2", land1a: "#e0e4e8", landEdge: "#ffffff", coast: "#a7b0b9", padSide: "#737d88",
     cloud: "#a3a3a3", cloudBelly: "#7f7f7f", cloudLight: "#c9c9c9", stratus: "#d9d9d9", rain: "#8fb8cc"
   };
   U.CAUSE = [null, U.C.storm, U.C.wind, U.C.low, U.C.none];

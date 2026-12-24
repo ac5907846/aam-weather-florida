@@ -471,7 +471,7 @@
       if (V.pairs) {
         Object.keys(V.st).filter(function (id) { return id !== V.a; }).sort(function (x, y) { return (x === V.b) - (y === V.b); }).forEach(function (id) {
           const p = V.pair(V.a, id), v = value[id] = V.pairValue(p, ind), on = id === V.b;
-          S.arc(A, V.st[id], arcHeight(p.km), { color: pairColor(v, ind), width: on ? 5 : 2.8, casing: on ? C.ink : "rgba(15,42,54,.5)", track: on });
+          S.arc(A, V.st[id], arcHeight(p.km), { color: pairColor(v, ind), width: on ? 5 : 2.8, casing: on ? C.ink : "rgba(43,50,58,.5)", track: on });
         });
       }
       for (const id in V.st) {
@@ -487,7 +487,7 @@
         D.pairs.slice().sort(function (x, y) { return x.w[V.weight] - y.w[V.weight]; }).forEach(function (p) {
           const k = p.a + p.b, target = p.w[V.weight] > 0 ? Math.max(1.3, Math.sqrt(p.w[V.weight] / tot) * 24) : 0;
           const w = V.grow[k] = V.grow[k] == null ? target : V.grow[k] + (target - V.grow[k]) * ease;
-          if (w > .3) S.arc(V.st[p.a], V.st[p.b], arcHeight(p.km), { color: U.ramp(V.pairShare(p.a, p.b), .5), width: w, casing: "rgba(15,42,54,.55)", track: false, alpha: Math.min(1, w / 1.3) });
+          if (w > .3) S.arc(V.st[p.a], V.st[p.b], arcHeight(p.km), { color: U.ramp(V.pairShare(p.a, p.b), .5), width: w, casing: "rgba(43,50,58,.55)", track: false, alpha: Math.min(1, w / 1.3) });
         });
       }
       for (const id in V.st) {
@@ -645,7 +645,7 @@
           }
         });
         if (V.res === "hourly") {                               // the hours of the sample
-          c.strokeStyle = "rgba(15,42,54,.3)"; c.lineWidth = 1; c.beginPath();
+          c.strokeStyle = "rgba(43,50,58,.3)"; c.lineWidth = 1; c.beginPath();
           for (let h = 1; h < 12; h++) { c.moveTo(Math.round(x0 + h * 60 * cw) + .5, 4); c.lineTo(Math.round(x0 + h * 60 * cw) + .5, 4 + ROWS.length * rh); }
           c.stroke();
         }
