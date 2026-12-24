@@ -1,16 +1,16 @@
-/* The map view: one real service day replayed by the minute at the four levels of the paper, and twelve years by
-   month and hour. Everything shown is read from data/core.json and data/climate.json. */
+/* The map view: a flat map of Florida with what stands on it drawn in three dimensions. One real service day is
+   replayed by the minute at the four levels of the paper, then twelve years by month and hour. Everything shown is read from data/core.json and data/climate.json. */
 (function (root) {
   "use strict";
   const U = root.U, M = root.M, Scene = root.Scene, C = U.C;
   const ROWS = ["TLH", "DAB", "ORL", "MCO", "ISM", "MLB", "VRB", "GIF", "LAL", "TPA", "PIE", "SRQ", "SEF", "DJT", "BCT", "FLL", "OPF", "MIA", "TMB"];
-  const DEG = Math.PI / 180;
+  // where the flat map is centered and how many kilometers it shows across, level by level
   const POSE = [
-    { tx: -86, ty: 6, span: 150, az: -24 * DEG, el: 31 * DEG },
-    { tx: -30, ty: 34, span: 250, az: 16 * DEG, el: 35 * DEG },
-    { tx: -50, ty: 28, span: 165, az: -30 * DEG, el: 29 * DEG },
-    { tx: -8, ty: 36, span: 400, az: 8 * DEG, el: 44 * DEG },
-    { tx: -40, ty: 5, span: 600, az: -8 * DEG, el: 38 * DEG }
+    { tx: -8, ty: 14, span: 250 },
+    { tx: 0, ty: 34, span: 260 },
+    { tx: -40, ty: 36, span: 190 },
+    { tx: -6, ty: 46, span: 320 },
+    { tx: -62, ty: 18, span: 800 }
   ];
   const LEVELS = ["Site", "Route", "Arrival", "Network", "Twelve years"];
   const TITLE = ["Site availability", "Route availability", "Destination upon arrival", "Network of nine hubs", "Twelve years of record"];
@@ -40,7 +40,7 @@
 
   MapView.prototype.build = function () {
     const V = this, q = V.core.quoted;
-    V.canvas = U.el("canvas", { class: "scene", "aria-label": "Florida in perspective with the state of each site by the minute" });
+    V.canvas = U.el("canvas", { class: "scene", "aria-label": "Map of Florida with the state of each site by the minute" });
     V.steps = U.choice(LEVELS.map(function (l, i) { return { key: i, label: l }; }), 0, function (k) { V.setLevel(+k); }, "Level");
     V.steps.el.classList.add("steps");
     V.title = U.el("h1", { class: "lv-title" });
@@ -96,14 +96,14 @@
   MapView.prototype.bind = function () {
     const V = this, cv = V.canvas;
     let drag = null, moved = false;
-    cv.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, az: V.scene.cam.az, el: V.scene.cam.el }; moved = false; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, tx: V.scene.cam.tx, ty: V.scene.cam.ty }; moved = false; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener("pointermove", function (e) {
       if (drag) {
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
         if (!moved && Math.hypot(dx, dy) < 5) return;
         if (!moved) { moved = true; V.pause(); V.scene.to = null; }
-        V.scene.cam.az = drag.az - dx * .006;
-        V.scene.cam.el = U.clamp(drag.el + dy * .005, 18 * DEG, 80 * DEG);
+        V.scene.cam.tx = U.clamp(drag.tx - dx / V.scene.s, -620, 200);          // dragging moves the map
+        V.scene.cam.ty = U.clamp(drag.ty + dy / V.scene.s, -400, 380);
         V.tip.hidden = true;
       } else V.pointer(e);
     });
@@ -251,7 +251,6 @@
         V.t += dt * s[2];
         if (V.t >= s[1]) { V.t = s[1]; V.setLevel(V.level + 1); }
       }
-      S.cam.az += Math.cos(V.simTime / 6) * .00035;
     }
     const years = V.level === 4, t = Math.floor(U.clamp(V.t, 0, M.SERVICE - 1)), day = V.day, time = V.simTime;
     S.ground(now);

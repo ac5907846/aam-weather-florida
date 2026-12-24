@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const U = {};
-  const V = "1";
+  const V = "2";
 
   U.json = function (name) {
     return fetch("data/" + name + ".json?v=" + V).then(function (r) {
@@ -57,8 +57,8 @@
   /* Colors of the paper figures. */
   U.C = {
     storm: "#a50f15", wind: "#2c7fb8", low: "#d4a020", none: "#8a8a8a", ink: "#0f2a36", ink2: "#4d626c",
-    sea: "#d4ebf2", seaLine: "#bcdce7", land: "#dcebd6", land1a: "#c6dfbb", landEdge: "#b4cfaa", landSide: "#a3c097",
-    landBottom: "#8cae81", cloud: "#a3a3a3", cloudBelly: "#7f7f7f", cloudLight: "#c9c9c9", stratus: "#d9d9d9", rain: "#8fb8cc"
+    sea: "#ffffff", seaLine: "#e3ecf0", land: "#dcebd6", land1a: "#c6dfbb", landEdge: "#b4cfaa",
+    cloud: "#a3a3a3", cloudBelly: "#7f7f7f", cloudLight: "#c9c9c9", stratus: "#d9d9d9", rain: "#8fb8cc"
   };
   U.CAUSE = [null, U.C.storm, U.C.wind, U.C.low, U.C.none];
   U.CAUSE_NAME = ["available", "thunderstorm", "wind or gust", "ceiling or visibility", "not observed"];

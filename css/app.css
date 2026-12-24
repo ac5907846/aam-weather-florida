@@ -1,5 +1,5 @@
 :root {
-  --ink: #0f2a36; --ink2: #4d626c; --sea: #d4ebf2; --mist: #f1f7f9; --paper: #ffffff; --line: #b9cdd5; --plate: #e6f0f3;
+  --ink: #0f2a36; --ink2: #4d626c; --sea: #ffffff; --mist: #ffffff; --paper: #ffffff; --line: #b9cdd5; --plate: #e6f0f3;
   --storm: #a50f15; --wind: #2c7fb8; --low: #d4a020; --none: #8a8a8a;
   --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
   --body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;

@@ -1,17 +1,20 @@
-/* A small perspective renderer on a 2D canvas: Florida as an extruded slab, vertiport pads, weather, flight arcs and
-   air taxis. World units are kilometers (x east, y north, z up); heights are exaggerated for legibility. */
+/* The map of the map view on a 2D canvas. The map itself is flat: Florida seen from straight above, north up, at one
+   scale. What stands on it is drawn in three dimensions: vertiport pads, weather, flight arcs, air taxis and columns
+   are each tilted about their own place on the map. World units are kilometers (x east, y north, z up); heights are
+   exaggerated for legibility. */
 (function (root) {
   "use strict";
   const U = root.U, C = U.C;
-  const K = 1.45;                 // camera distance over the span in view: larger is flatter
-  const SLAB = 7;                 // thickness of the land slab
+  const TILT = 38 * Math.PI / 180;        // the angle above the horizon from which each object is seen
+  const SE = Math.sin(TILT), CE = Math.cos(TILT);
   const FONT = "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Segoe UI', system-ui, sans-serif";
 
   function Scene(canvas, florida) {
     const S = this;
     S.canvas = canvas;
     S.ctx = canvas.getContext("2d");
-    S.cam = { tx: -30, ty: -20, span: 800, az: 0, el: .95 };
+    S.cam = { tx: -30, ty: -20, span: 800 };
+    S.anchor = null;
     S.from = null; S.to = null; S.t0 = 0; S.ms = 0;
     S.inset = { left: 0, right: 0, top: 0, bottom: 0 };
     S.queue = []; S.labels = [];
@@ -22,14 +25,7 @@
       return a;
     }
     S.counties = florida.counties.map(function (c) { return { phase1a: c.phase1a, name: c.name, rings: c.rings.map(ring) }; });
-    S.outline = florida.outline.map(ring).map(function (r) {
-      let area = 0;
-      for (let i = 0, n = r.length / 2; i < n; i++) {
-        const j = (i + 1) % n;
-        area += r[2 * i] * r[2 * j + 1] - r[2 * j] * r[2 * i + 1];
-      }
-      return { pts: r, ccw: area > 0 };
-    });
+    S.outline = florida.outline.map(ring).map(function (r) { return { pts: r }; });
     const KX = 111.320 * Math.cos(florida.lat0 * Math.PI / 180), KY = 110.574;
     S.grat = [];
     for (let lon = -88; lon <= -78; lon++) S.grat.push([(lon - florida.lon0) * KX, (23.5 - florida.lat0) * KY, (lon - florida.lon0) * KX, (31.5 - florida.lat0) * KY]);
@@ -43,7 +39,7 @@
     S.canvas.width = Math.round(S.w * dpr); S.canvas.height = Math.round(S.h * dpr);
   };
 
-  /* Move the camera to a pose {tx, ty, span, az, el} over ms milliseconds. */
+  /* Move the map to a pose {tx, ty, span}: the point at the middle and the kilometers across, over ms milliseconds. */
   Scene.prototype.pose = function (p, ms) {
     const S = this;
     if (!ms || U.reduced()) { Object.assign(S.cam, p); S.to = null; return; }
@@ -54,57 +50,32 @@
     const S = this, c = S.cam;
     if (S.to) {
       const f = U.ease((now - S.t0) / S.ms);
-      ["tx", "ty", "span", "az", "el"].forEach(function (k) { c[k] = U.lerp(S.from[k], S.to[k], f); });
+      ["tx", "ty", "span"].forEach(function (k) { c[k] = U.lerp(S.from[k], S.to[k], f); });
       if (f >= 1) S.to = null;
     }
     const iw = S.w - S.inset.left - S.inset.right, ih = S.h - S.inset.top - S.inset.bottom;
-    const m = Math.max(120, Math.min(iw, ih * 1.25));
-    S.f = K * m; S.d = K * c.span;
+    S.s = Math.max(120, Math.min(iw, ih * 1.25)) / c.span;          // pixels per kilometer
     S.cx = S.inset.left + iw / 2; S.cy = S.inset.top + ih / 2;
-    S.ca = Math.cos(c.az); S.sa = Math.sin(c.az); S.ce = Math.cos(c.el); S.se = Math.sin(c.el);
-    S.near = S.d * .06;
-    // position of the camera on the ground plane, for facing tests
-    S.camx = c.tx + S.sa * S.d * S.ce; S.camy = c.ty - S.ca * S.d * S.ce;
+    S.ca = 1; S.sa = 0;
   };
 
-  /* World -> screen. Returns [sx, sy, pixels per km, depth] or null behind the near plane. */
+  /* World -> screen: [sx, sy, pixels per km, drawing order]. A point on the ground is in plan; height lifts it straight
+     up the screen. While an object is drawn (S.anchor is its place on the map), distances north and south of that
+     place are foreshortened, so that the object is seen from above and to the south while the map stays flat. */
   Scene.prototype.P = function (x, y, z) {
-    const S = this, px = x - S.cam.tx, py = y - S.cam.ty;
-    const x1 = px * S.ca + py * S.sa, y1 = -px * S.sa + py * S.ca;
-    const depth = y1 * S.ce - z * S.se + S.d;
-    if (depth < S.near) return null;
-    const s = S.f / depth;
-    return [S.cx + x1 * s, S.cy - (y1 * S.se + z * S.ce) * s, s, depth];
+    const S = this, a = S.anchor, gy = a ? a[1] + (y - a[1]) * SE : y;
+    z = z || 0;
+    return [S.cx + (x - S.cam.tx) * S.s, S.cy - (gy - S.cam.ty + z * CE) * S.s, S.s, y - z * .3];
   };
 
-  /* A ring on a horizontal plane as a path, clipped at the near plane. */
-  Scene.prototype.ringPath = function (pts, z) {
-    const S = this, ctx = S.ctx, n = pts.length / 2, tx = S.cam.tx, ty = S.cam.ty;
-    let started = false, drawn = 0;
-    let ax = 0, av = 0, ad = 0, ain = false;
-    function cam(i) {
-      const px = pts[2 * i] - tx, py = pts[2 * i + 1] - ty;
-      const x1 = px * S.ca + py * S.sa, y1 = -px * S.sa + py * S.ca;
-      return [x1, y1 * S.se + z * S.ce, y1 * S.ce - z * S.se + S.d];
-    }
-    function emit(x1, v, d) {
-      const s = S.f / d, sx = S.cx + x1 * s, sy = S.cy - v * s;
-      if (started) ctx.lineTo(sx, sy); else { ctx.moveTo(sx, sy); started = true; }
-      drawn++;
-    }
-    const first = cam(n - 1);
-    ax = first[0]; av = first[1]; ad = first[2]; ain = ad >= S.near;
-    for (let i = 0; i < n; i++) {
-      const b = cam(i), bin = b[2] >= S.near;
-      if (ain !== bin) {
-        const f = (S.near - ad) / (b[2] - ad);
-        emit(ax + f * (b[0] - ax), av + f * (b[1] - av), S.near);
-      }
-      if (bin) emit(b[0], b[1], b[2]);
-      ax = b[0]; av = b[1]; ad = b[2]; ain = bin;
-    }
-    if (drawn > 2) ctx.closePath();
-    return drawn > 2;
+  /* A ring on the ground as a path. */
+  Scene.prototype.ringPath = function (pts) {
+    const S = this, ctx = S.ctx, n = pts.length / 2, s = S.s, ox = S.cx - S.cam.tx * s, oy = S.cy + S.cam.ty * s;
+    if (n < 3) return false;
+    ctx.moveTo(ox + pts[0] * s, oy - pts[1] * s);
+    for (let i = 1; i < n; i++) ctx.lineTo(ox + pts[2 * i] * s, oy - pts[2 * i + 1] * s);
+    ctx.closePath();
+    return true;
   };
 
   Scene.prototype.line = function (x0, y0, z0, x1, y1, z1) {
@@ -113,46 +84,26 @@
     this.ctx.moveTo(a[0], a[1]); this.ctx.lineTo(b[0], b[1]);
   };
 
-  /* Sea, graticule and the land slab. */
+  /* The flat map: graticule, counties (Phase 1A in the deeper green) and the outline of the state. */
   Scene.prototype.ground = function (now) {
     const S = this, ctx = S.ctx;
     S.setup(now);
+    S.anchor = null;
     ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
     ctx.clearRect(0, 0, S.w, S.h);
     ctx.lineJoin = "round"; ctx.lineCap = "round";
     ctx.beginPath();
-    S.grat.forEach(function (g) { S.line(g[0], g[1], -SLAB, g[2], g[3], -SLAB); });
+    S.grat.forEach(function (g) { S.line(g[0], g[1], 0, g[2], g[3], 0); });
     ctx.strokeStyle = C.seaLine; ctx.lineWidth = 1; ctx.stroke();
-
-    // underside and walls of the slab
-    ctx.beginPath();
-    S.outline.forEach(function (o) { S.ringPath(o.pts, -SLAB); });
-    ctx.fillStyle = C.landBottom; ctx.fill();
-    ctx.beginPath();
-    S.outline.forEach(function (o) {
-      const p = o.pts, n = p.length / 2;
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n, x0 = p[2 * i], y0 = p[2 * i + 1], x1 = p[2 * j], y1 = p[2 * j + 1];
-        let nx = y1 - y0, ny = x0 - x1;                          // outward normal of a counterclockwise ring
-        if (!o.ccw) { nx = -nx; ny = -ny; }
-        if (nx * (S.camx - x0) + ny * (S.camy - y0) <= 0) continue;
-        const a = S.P(x0, y0, 0), b = S.P(x1, y1, 0), c = S.P(x1, y1, -SLAB), d = S.P(x0, y0, -SLAB);
-        if (!a || !b || !c || !d) continue;
-        ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath();
-      }
-    });
-    ctx.fillStyle = C.landSide; ctx.fill();
-
-    // top faces: the counties, Phase 1A in the deeper green
     [false, true].forEach(function (phase) {
       ctx.beginPath();
-      S.counties.forEach(function (c) { if (c.phase1a === phase) c.rings.forEach(function (r) { S.ringPath(r, 0); }); });
+      S.counties.forEach(function (c) { if (c.phase1a === phase) c.rings.forEach(function (r) { S.ringPath(r); }); });
       ctx.fillStyle = phase ? C.land1a : C.land; ctx.fill();
       ctx.strokeStyle = C.landEdge; ctx.lineWidth = phase ? .9 : .6; ctx.stroke();
     });
     ctx.beginPath();
-    S.outline.forEach(function (o) { S.ringPath(o.pts, 0); });
-    ctx.strokeStyle = "#8fb383"; ctx.lineWidth = 1.1; ctx.stroke();
+    S.outline.forEach(function (o) { S.ringPath(o.pts); });
+    ctx.strokeStyle = "#7fa573"; ctx.lineWidth = 1.2; ctx.stroke();
     S.queue.length = 0; S.labels.length = 0;
   };
 
@@ -192,7 +143,7 @@
 
   Scene.prototype.push = function (x, y, z, draw) {
     const p = this.P(x, y, z);
-    if (p) this.queue.push({ d: p[3], p: p, draw: draw });
+    if (p) this.queue.push({ d: p[3], p: p, a: [x, y], draw: draw });
   };
 
   /* Radius in km of something that should be at least px pixels on screen. */
@@ -202,9 +153,12 @@
   Scene.prototype.pad = function (st, code, opt) {
     const S = this, ctx = S.ctx;
     S.push(st.x, st.y, 0, function (p) {
-      const r = S.atLeast(2.6, opt.focus ? 9 : 6.5, p), h = r * .28;
-      ctx.beginPath(); S.disc(st.x, st.y, .05, r * 1.02);
-      ctx.fillStyle = "rgba(15,42,54,.75)"; ctx.fill();
+      const r = S.atLeast(2.6, opt.focus ? 11 : 8, p), h = r * .5;
+      ctx.beginPath(); S.disc(st.x + r * .25, st.y - r * .3, 0, r * 1.05);            // shadow on the map
+      ctx.fillStyle = "rgba(15,42,54,.14)"; ctx.fill();
+      ctx.beginPath();                                                              // the side of the pad
+      for (let k = 0; k <= 4; k++) S.disc(st.x, st.y, h * k / 4, r);
+      ctx.fillStyle = "#3d5661"; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.stroke();
       ctx.beginPath(); S.disc(st.x, st.y, h, r);
       ctx.fillStyle = code === 0 ? "#ffffff" : code === 4 ? "#e4e7e9" : U.CAUSE[code];
       ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = opt.focus ? 1.8 : 1.1; ctx.stroke();
@@ -234,7 +188,7 @@
     if (alpha <= .01 || code < 1 || code > 3) return;
     const still = U.reduced();
     S.push(st.x, st.y, code === 1 ? 6 : 2, function (p0) {
-      const s = S.atLeast(3.4, 10, p0);
+      const s = S.atLeast(3.4, 13, p0);
       ctx.globalAlpha = alpha;
       if (code === 1) {
         const zc = s * 3.1;
@@ -305,9 +259,12 @@
     });
   };
 
-  /* An air taxi seen in perspective: fuselage, wing, four rotors and a tail, flat at height z, heading (hx, hy). */
+  /* An air taxi seen from above and to the south: fuselage, wing, four rotors and a tail, level at height z. The heading
+     (hx, hy) is its direction on the map; it is stretched here so that the nose still points along the route once the
+     aircraft is tilted. */
   Scene.prototype.aircraft = function (x, y, z, hx, hy, opt) {
     const S = this, ctx = S.ctx;
+    hy /= SE;
     const hl = Math.hypot(hx, hy) || 1; hx /= hl; hy /= hl;
     S.push(x, y, z, function (p0) {
       const L = S.atLeast(opt.km || 3.6, opt.px || 12, p0) * (opt.scale || 1), rx = hy, ry = -hx;
@@ -382,13 +339,15 @@
   Scene.prototype.flush = function () {
     const S = this, ctx = S.ctx;
     S.queue.sort(function (a, b) { return b.d - a.d; });
-    S.queue.forEach(function (q) { q.draw(q.p); });
+    S.queue.forEach(function (q) { S.anchor = q.a; q.draw(q.p); });
+    S.anchor = null;
     const taken = [];
     S.labels.sort(function (a, b) { return b.pr - a.pr; });
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
     S.labels.forEach(function (l) {
       ctx.font = (l.bold ? "600 " : "500 ") + "12.5px " + FONT;
       const w = Math.max(ctx.measureText(l.text).width, l.sub ? ctx.measureText(l.sub).width : 0) + 8, h = l.sub ? 28 : 15;
+      if (l.force) l.x = Math.min(Math.max(l.x, S.inset.left + w / 2 + 4), S.w - S.inset.right - w / 2 - 4);      // kept inside the map
       const box = [l.x - w / 2, l.y - l.dy - h, l.x + w / 2, l.y - l.dy + 2];
       if (!l.force && taken.some(function (t) { return box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]; })) return;
       if (box[2] < 0 || box[0] > S.w || box[1] < S.inset.top - 6 || box[3] > S.h - S.inset.bottom + 2) return;
